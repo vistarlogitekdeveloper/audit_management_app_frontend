@@ -1,11 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Evidence photo capture / gallery pick. READ_EXTERNAL_STORAGE is capped
-         at SDK 32 because Android 13+ uses scoped READ_MEDIA_IMAGES instead. -->
+    <!-- Evidence photo capture / gallery pick. No storage or READ_MEDIA_IMAGES
+         permission on purpose: image_picker uses the system photo picker, which
+         needs none, and Google Play rejects READ_MEDIA_IMAGES for apps that only
+         pick a photo now and then (Photo and Video Permissions policy). -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
