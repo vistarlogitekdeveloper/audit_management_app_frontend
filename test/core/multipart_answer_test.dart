@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:audit_management_app_frontend/core/services/multipart_dispatcher_native.dart';
 
 void main() {
+  // The test binding answers every request with a 400; this test has its own server.
+  setUp(() => HttpOverrides.global = null);
+
   Future<String> bodyOf(String answer, ContentType type) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
