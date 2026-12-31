@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:convert' show jsonDecode;
+import 'dart:convert' show base64Url, jsonDecode, utf8;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -72,16 +72,24 @@ class ApiService {
           }
           handler.next(options);
         },
-        onError: (error, handler) {
-          if (error.response?.statusCode == 401) {
-            _clearSessionPrefs();
-            // Notify the auth layer so it drops the in-memory user and the
-            // router redirects to /login — clearing only the token left the
-            // app "logged in" with every request failing.
-            if (!_unauthorizedController.isClosed) {
-              _unauthorizedController.add(null);
+        onError: (error, handler) async {
+          final request = error.requestOptions;
+          if (error.response?.statusCode != 401 || request.extra[_isRenewal] == true) {
+            return handler.next(error);
+          }
+          if (request.extra[_isSecondTry] != true && !request.path.startsWith('/auth/')) {
+            try {
+              if (await _renew(request.headers['Authorization']?.toString())) {
+                request.extra[_isSecondTry] = true;
+                return handler.resolve(await dio.fetch<dynamic>(request));
+              }
+            } on DioException catch (e) {
+              // The renewal got no answer (the session is kept), or this is
+              // the second try's own failure. Reported to telemetry already.
+              return handler.reject(e);
             }
           }
+          _endSession();
           handler.next(error);
         },
       ),
@@ -99,6 +107,81 @@ class ApiService {
   /// has been cleared. The auth layer listens to drive a redirect to /login.
   final _unauthorizedController = StreamController<void>.broadcast();
   Stream<void> get onUnauthorized => _unauthorizedController.stream;
+
+  static const _isRenewal = 'session_renewal';
+  static const _isSecondTry = 'session_second_try';
+
+  /// The renewal under way, shared by every request that needs it.
+  Future<bool>? _renewal;
+
+  /// Gets a new access token after a 401 on a request that carried [sent].
+  /// The one from sign-in lasts a day, the refresh token thirty.
+  ///
+  /// True: there is another token now, try again. False: the session is over.
+  /// Throws a [DioException] when the server did not answer, which says
+  /// nothing about the session.
+  Future<bool> _renew(String? sent) {
+    final current = preferences.getString(AppConstants.authTokenKey);
+    if (current != null && 'Bearer $current' != sent) return Future.value(true);
+    return _renewal ??= _askForToken().whenComplete(() => _renewal = null);
+  }
+
+  Future<bool> _askForToken() async {
+    final refresh = preferences.getString(AppConstants.refreshTokenKey);
+    if (refresh == null || refresh.isEmpty) return false;
+    final Response<dynamic> response;
+    try {
+      response = await dio.post<dynamic>(
+        ApiConstants.refreshToken,
+        data: {'refreshToken': refresh},
+        options: Options(extra: {_isRenewal: true}),
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // The API refuses in JSON; the page of a company proxy says nothing.
+      if ((status == 401 || status == 403) && e.response?.data is Map) return false;
+      rethrow;
+    }
+    final body = response.data;
+    final data = body is Map ? body['data'] : null;
+    final token = data is Map ? data['accessToken'] : null;
+    if (token is! String || token.isEmpty) {
+      // Not our server's answer (the sign-in page of a Wi-Fi network).
+      throw DioException.connectionError(
+        requestOptions: response.requestOptions,
+        reason: 'The renewal answer held no token',
+      );
+    }
+    // Signed out, or in as someone else, while it was asked.
+    if (preferences.getString(AppConstants.refreshTokenKey) != refresh) {
+      return preferences.getString(AppConstants.authTokenKey) != null;
+    }
+    // The screens follow the role from sign-in: a changed one starts there.
+    final role = _roleIn(token);
+    if (role != null &&
+        AppConstants.normalizeRole(role) != preferences.getString(AppConstants.userRoleKey)) {
+      return false;
+    }
+    await preferences.setString(AppConstants.authTokenKey, token);
+    return true;
+  }
+
+  static String? _roleIn(String token) {
+    try {
+      final claims = utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1])));
+      return (jsonDecode(claims) as Map)['role']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _endSession() {
+    _clearSessionPrefs();
+    // Notify the auth layer so it drops the in-memory user and the
+    // router redirects to /login — clearing only the token left the
+    // app "logged in" with every request failing.
+    if (!_unauthorizedController.isClosed) _unauthorizedController.add(null);
+  }
 
   void _clearSessionPrefs() {
     preferences.remove(AppConstants.authTokenKey);
@@ -170,22 +253,28 @@ class ApiService {
       mimeType: mimeType,
       filename: filename,
     );
-    final token = preferences.getString(AppConstants.authTokenKey);
-    final headers = <String, String>{
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
-
-    final MultipartResponse response;
-    try {
-      response = await MultipartDispatcher.send(
+    String? sent;
+    Future<MultipartResponse> send() {
+      final token = preferences.getString(AppConstants.authTokenKey);
+      sent = token != null && token.isNotEmpty ? 'Bearer $token' : null;
+      return MultipartDispatcher.send(
         url: '${ApiConstants.baseUrl}$path',
         fileField: fileField,
         filename: filename ?? 'upload.jpg',
         mimeType: effectiveMime,
         bytes: Uint8List.fromList(bytes),
         fields: fields,
-        headers: headers,
+        headers: {if (sent case final auth?) 'Authorization': auth},
       );
+    }
+
+    MultipartResponse response;
+    try {
+      response = await send();
+      if (response.statusCode == 401 && await _renew(sent)) response = await send();
+    } on DioException catch (error) {
+      Telemetry.upload(path, null);
+      throw _toApiException(error);
     } catch (error) {
       Telemetry.upload(path, null);
       throw ApiException(message: 'Upload transport error: $error');
