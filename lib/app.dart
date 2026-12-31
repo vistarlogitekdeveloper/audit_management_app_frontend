@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_state/app_providers.dart';
+import 'core/constants/api_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/notifications/providers/notification_provider.dart';
@@ -41,6 +42,14 @@ class _VistarAuditAppState extends ConsumerState<VistarAuditApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,
+      // Nobody should take a test for the real thing, or the other way round.
+      builder: ApiConstants.isProduction
+          ? null
+          : (context, child) => Banner(
+              message: 'TEST',
+              location: BannerLocation.topEnd,
+              child: child,
+            ),
     );
   }
 }

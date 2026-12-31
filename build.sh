@@ -40,6 +40,17 @@ else
   echo ">> Usage analytics off (ET_APP_ID / ET_WRITE_KEY not set)"
 fi
 
+# The server address: production, unless API_BASE_URL is set (for a test site).
+# Only the host, https://host: the app adds /api/v1/audit itself.
+if [ -n "${API_BASE_URL:-}" ]; then
+  if [[ ! "${API_BASE_URL}" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+    echo "!! API_BASE_URL must be https://host without a path" >&2
+    exit 1
+  fi
+  DART_DEFINES+=(--dart-define=API_BASE_URL="${API_BASE_URL}")
+  echo ">> Server: ${API_BASE_URL}"
+fi
+
 # 4. Produce the static bundle. `--base-href /` so go_router's deep links
 #    resolve correctly when served at the domain root.
 flutter build web --release --base-href / "${DART_DEFINES[@]+"${DART_DEFINES[@]}"}"
