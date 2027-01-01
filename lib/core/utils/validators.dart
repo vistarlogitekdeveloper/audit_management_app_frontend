@@ -1,6 +1,6 @@
 class Validators {
-  static final RegExp _emailRegex =
-      RegExp(r'^[\w\.-]+@([\w-]+\.)+[\w-]{2,}$');
+  // The shape only, as the server asks: an address may hold a + or an apostrophe.
+  static final RegExp _emailRegex = RegExp(r'^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$');
 
   static String? validateEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
