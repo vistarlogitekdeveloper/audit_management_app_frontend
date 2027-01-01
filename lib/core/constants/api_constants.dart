@@ -1,5 +1,14 @@
 class ApiConstants {
-  static const String baseUrl = 'https://api.vistarlogitek.com/api/v1/audit';
+  static const String _production = 'https://api.vistarlogitek.com';
+
+  /// The server, without a path. Production, unless a build names another one:
+  /// `--dart-define=API_BASE_URL=https://host`.
+  static const String origin = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: _production,
+  );
+  static const bool isProduction = origin == _production;
+  static const String baseUrl = '$origin/api/v1/audit';
 
   // Auth
   static const String login = '/auth/login';
@@ -104,10 +113,8 @@ class ApiConstants {
 
   static const String releasedAudits = '/audit-plans';
 
-  // Leads API (external — different backend, keeps its own /api prefix)
-  static const String leadsBaseUrl =
-      'https://client-entry-portal-backend.onrender.com';
-  static const String wonLeads = '/api/leads/public/won';
+  // Won leads of the client entry portal: Vistar's projects
+  static const String wonLeads = '/won-leads';
 
   // Notifications
   static const String notifications = '/notifications';

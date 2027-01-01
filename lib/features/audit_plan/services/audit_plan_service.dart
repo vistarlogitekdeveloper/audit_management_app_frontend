@@ -1,5 +1,3 @@
-import 'package:dio/dio.dart';
-
 import '../../../core/constants/api_constants.dart';
 import '../../../core/services/api_service.dart';
 import '../models/audit_plan_model.dart';
@@ -18,42 +16,34 @@ class AuditPlanService {
         .cast<AuditPlanModel>();
   }
 
+  /// The projects an audit can be planned for: Vistar's won leads, so a new
+  /// customer is there on the day the lead is won. Another organisation has no
+  /// leads and gets its own projects, and so does everybody while the leads
+  /// cannot be read.
   Future<List<ProjectLookupModel>> getProjects() async {
     try {
-      final dio = Dio();
-      final response = await dio.get(
-        '${ApiConstants.leadsBaseUrl}${ApiConstants.wonLeads}',
+      final leads = _apiService.extractList(
+        await _apiService.get(ApiConstants.wonLeads),
       );
-
-      final list = _extractList(response.data);
-      return list
-          .map(
-            (item) => ProjectLookupModel.fromJson(
-              item as Map<String, dynamic>,
-              isFromLeadsApi: true,
-            ),
-          )
-          .toList();
-    } catch (e) {
-      // Fallback to regular projects API if leads API fails
-      final response = await _apiService.get(ApiConstants.projects);
-      final list = _apiService.extractList(response);
-      return list
-          .map(
-            (item) => ProjectLookupModel.fromJson(item as Map<String, dynamic>),
-          )
-          .toList();
+      if (leads.isNotEmpty) return _projects(leads, isFromLeadsApi: true);
+    } on ApiException {
+      // The own projects below; if they fail too, that error is shown.
     }
+    return _projects(
+      _apiService.extractList(await _apiService.get(ApiConstants.projects)),
+    );
   }
 
-  List<dynamic> _extractList(dynamic response) {
-    if (response is List) return response;
-    if (response is Map<String, dynamic>) {
-      final data = response['data'];
-      if (data is List) return data;
-    }
-    return <dynamic>[];
-  }
+  List<ProjectLookupModel> _projects(
+    List<dynamic> list, {
+    bool isFromLeadsApi = false,
+  }) => [
+    for (final item in list)
+      ProjectLookupModel.fromJson(
+        item as Map<String, dynamic>,
+        isFromLeadsApi: isFromLeadsApi,
+      ),
+  ];
 
   Future<List<UserLookupModel>> getAuditors() =>
       _fetchUserLookup(ApiConstants.auditors);

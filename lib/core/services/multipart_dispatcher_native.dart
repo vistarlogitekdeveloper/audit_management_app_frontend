@@ -2,6 +2,7 @@
 // fine, and dio's already configured with auth interceptors, so we
 // reuse it rather than carrying a second HTTP client just for mobile.
 
+import 'dart:convert' show jsonEncode;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -46,10 +47,14 @@ Future<MultipartResponse> platformSend({
     ),
   );
 
+  // Dio has already read a JSON answer; the caller reads it itself.
+  final data = response.data;
   return MultipartResponse(
     statusCode: response.statusCode ?? 0,
-    body: response.data is String
-        ? response.data as String
-        : response.data?.toString() ?? '',
+    body: switch (data) {
+      null => '',
+      String() => data,
+      _ => jsonEncode(data),
+    },
   );
 }
