@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,7 +24,8 @@ class _VistarAuditAppState extends ConsumerState<VistarAuditApp> {
       await ref.read(authProvider).restoreSession();
       await ref.read(notificationProvider).fetchNotifications();
       await ref.read(connectivityProvider).startMonitoring();
-      await ref.read(firebaseMessagingProvider).initialize();
+      // The browser version has no Firebase (main.dart).
+      if (!kIsWeb) await ref.read(firebaseMessagingProvider).initialize();
     });
   }
 

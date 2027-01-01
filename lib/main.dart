@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,10 +18,15 @@ Future<void> main() async {
   // (lib/core/telemetry/telemetry.dart). Waits at most 2 s, never throws.
   await Telemetry.init();
 
-  try {
-    await Firebase.initializeApp();
-  } catch (_) {
-    // The app still runs when Firebase config is added later.
+  // Not in the browser: there is no Firebase config for it. It loaded two scripts
+  // from Google at every start, only to find that out, and never opened on a
+  // network that swallows such requests.
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp();
+    } catch (_) {
+      // The app still runs when Firebase config is added later.
+    }
   }
 
   final preferences = await SharedPreferences.getInstance();
