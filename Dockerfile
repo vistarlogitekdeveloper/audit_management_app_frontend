@@ -16,7 +16,8 @@ COPY pubspec.yaml pubspec.lock ./
 RUN flutter pub get
 
 COPY . .
-RUN flutter build web --release --base-href /
+ARG API_BASE_URL=https://api.vistarlogitek.com
+RUN flutter build web --release --base-href / --dart-define=API_BASE_URL=$API_BASE_URL
 
 # Stage 2: Serve with nginx
 FROM nginx:alpine

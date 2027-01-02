@@ -32,12 +32,10 @@ nothing is initialised and the app behaves exactly as before. To switch it on:
    source on every push to `main`): add the build variables
    `ET_APP_ID=audit_app` and `ET_WRITE_KEY` (Settings > Build > Variables and
    secrets; paste the values with no leading space or newline), then redeploy.
-   `build.sh` and `npm run build` both pass the two defines when both are set.
-   If the dashboard's build command is an inline `flutter build web ...`
-   instead, append
-   ` --dart-define=ET_APP_ID=$ET_APP_ID --dart-define=ET_WRITE_KEY=$ET_WRITE_KEY`
-   to it.
-3. APK: `flutter build apk --release --dart-define=ET_APP_ID=audit_app --dart-define=ET_WRITE_KEY=wk_...`
+   The build command in the dashboard must be `bash cf-build.sh`, which passes
+   them on. `main` talks to production, every other branch to UAT; the build
+   variable `API_BASE_URL` (only `https://host`) overrides both.
+3. APK: `flutter build apk --release --dart-define=API_BASE_URL=https://api.vistarlogitek.com --dart-define=ET_APP_ID=audit_app --dart-define=ET_WRITE_KEY=wk_...`
 
 The `build/web` folder committed in this repository is a stale bundle (June
 2026) and is not what is served; nothing there needs rebuilding.
