@@ -17,7 +17,7 @@ services:
       export PATH="$HOME/flutter/bin:$PATH" &&
       flutter config --enable-web &&
       flutter pub get &&
-      flutter build web --release --base-href /
+      flutter build web --release --base-href / --dart-define=API_BASE_URL=https://api.vistarlogitek.com
     staticPublishPath: build/web
     # Flutter web is a single-page app: serve index.html for any unknown path
     # so deep links / refreshes don't 404.
